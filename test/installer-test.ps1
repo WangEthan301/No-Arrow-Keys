@@ -357,9 +357,11 @@ try {
     Write-Host "`nA colour picked on the webpage"
     Install-App (Get-ColouredSetup 'ff3b30') 'picked' | Out-Null
     Check 'the installer saves the colour in its name' ((Get-Content $settings -Raw -ErrorAction SilentlyContinue) -match 'Color=0xFF3B30') (Get-Content $settings -Raw -ErrorAction SilentlyContinue)
-    Get-MainWindow | Out-Null
+    Get-TrayMenu | Out-Null    # it answers once it's ready for keys
     $caps = [Win]::CapsLock(); Press-Key 0x14; Pause-For 500
-    Check 'the app starts with that colour' ([Win]::CapsLock() -ne $caps -and "$(Get-Border)" -eq 'FF3B30 FF3B30 FF3B30 FF3B30') "$(Get-Border)"
+    $border = Get-Border
+    Save-Screenshot 'picked-border'
+    Check 'the app starts with that colour' ([Win]::CapsLock() -ne $caps -and "$border" -eq 'FF3B30 FF3B30 FF3B30 FF3B30') "$border, Caps Lock was $caps and is $([Win]::CapsLock())"
     Press-Key 0x14; Pause-For 300
     Invoke-Silently (Get-Registered)[0].UninstallString.Trim('"') | Out-Null
     Wait-For { !(Test-Path $folder) } | Out-Null; Pause-For 500
