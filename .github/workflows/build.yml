@@ -1,0 +1,180 @@
+# Every push builds the app and the installer, then tests the installer on a fresh Windows PC.
+# Pushing a version tag, such as v1.0.0, also puts the files in a draft release on GitHub.
+name: Build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Pushing a tag or branch again stops its older build.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AHK: 2.0.35
+  AHK_COMMIT: 9c6890ca8930dd03be537649a3c71400dce5ac9a
+  AHK_SHA256: d7f5b40cfadcdab20cf3f1534d0a27bc7cc1a269731e4c4dad8525ca018f1e45
+  AHK2EXE: 1.1.37.02a2
+  AHK2EXE_SHA256: c29b8c3a5124850d79fc9e66e2ca79677c377d7f31631ad3022ba159c5d9e3be
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The version is only written in the script. A tag has to match it.
+      - name: Read the version
+        run: |
+          $version = [regex]::Match((Get-Content noArrowKeys.ahk -Raw), '(?m)^global AppVersion := "(\d+\.\d+\.\d+)"').Groups[1].Value
+          if (!$version) { throw 'There is no version like 1.0.0 at the top of noArrowKeys.ahk.' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw "The tag is $env:GITHUB_REF_NAME, but the script is version $version." }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "Building version $version"
+
+      # The build stops if a download isn't exactly the file that was chosen.
+      - name: Get AutoHotkey and its compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$env:AHK" -R AutoHotkey/AutoHotkey -p "AutoHotkey_$env:AHK.zip" -O ahk.zip
+          gh release download "Ahk2Exe$env:AHK2EXE" -R AutoHotkey/Ahk2Exe -p "Ahk2Exe$env:AHK2EXE.zip" -O ahk2exe.zip
+          if ((Get-FileHash ahk.zip).Hash -ne $env:AHK_SHA256) { throw 'The AutoHotkey download has changed.' }
+          if ((Get-FileHash ahk2exe.zip).Hash -ne $env:AHK2EXE_SHA256) { throw 'The compiler download has changed.' }
+          Expand-Archive ahk.zip tools
+          Expand-Archive ahk2exe.zip tools -Force
+          # AutoHotkey's licence asks for its source code to be offered next to the .exe.
+          Invoke-WebRequest "https://github.com/AutoHotkey/AutoHotkey/archive/$env:AHK_COMMIT.zip" -OutFile source.zip
+
+      # The second build is only for testing upgrades. It's the same, with a lower version number.
+      - name: Build the app and the installer
+        run: |
+          function Build($Script, $Folder) {
+            New-Item $Folder -ItemType Directory -Force | Out-Null
+            $exe = "$PWD\$Folder\noArrowKeys.exe"
+            # Not compressed, because antivirus programs distrust compressed files.
+            $compiler = Start-Process tools\Ahk2Exe.exe "/in `"$Script`" /out `"$exe`" /icon assets\noArrowKeys.ico /base tools\AutoHotkey64.exe /compress 0 /silent verbose" -Wait -PassThru -NoNewWindow
+            if ($compiler.ExitCode -or !(Test-Path $exe)) { throw "The compiler failed with code $($compiler.ExitCode)." }
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DApp=$exe" "/O$PWD\$Folder" installer\noArrowKeys.iss
+            if ($LASTEXITCODE) { throw "The installer couldn't be built." }
+          }
+          Build noArrowKeys.ahk build
+          (Get-Content noArrowKeys.ahk -Raw).Replace("AppVersion := `"$env:VERSION`"", 'AppVersion := "0.9.9"') | Set-Content older.ahk -Encoding utf8BOM -NoNewline
+          Build older.ahk older
+          foreach ($file in 'build\noArrowKeys.exe', 'build\noArrowKeys-Setup.exe') {
+            $made = (Get-Item $file).VersionInfo.ProductVersion.Trim()
+            if ($made -ne $env:VERSION) { throw "$file says it is version $made." }
+          }
+
+      - name: Collect the release files
+        run: |
+          New-Item release -ItemType Directory | Out-Null
+          Copy-Item build\noArrowKeys-Setup.exe, build\noArrowKeys.exe, noArrowKeys.ahk release
+          Copy-Item licenses\AutoHotkey.txt release\AutoHotkey-licence.txt
+          Copy-Item source.zip "release\AutoHotkey-$env:AHK-source.zip"
+          $sums = Get-ChildItem release | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" }
+          ($sums -join "`n") + "`n" | Set-Content release\SHA256SUMS.txt -NoNewline
+          $sums
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: older
+          path: older\noArrowKeys-Setup.exe
+          if-no-files-found: error
+
+  test:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+
+      - name: Install, upgrade and uninstall as a new user without administrator rights
+        shell: powershell
+        run: |
+          $folder = 'C:\Users\Public\installer-test'
+          New-Item "$folder\screenshots" -ItemType Directory | Out-Null
+          Copy-Item test\installer-test.ps1, files\release\noArrowKeys-Setup.exe $folder
+          Copy-Item files\older\noArrowKeys-Setup.exe $folder\older-Setup.exe
+          $user = "Zo$([char]0xEB) Tester"    # a space and an accent, because real names have them
+          $password = ConvertTo-SecureString "aA1!$([guid]::NewGuid())" -AsPlainText -Force
+          New-LocalUser $user -Password $password | Add-LocalGroupMember -Group Users
+          icacls $folder /grant "${user}:(OI)(CI)F" | Out-Null
+          $test = Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -File $folder\installer-test.ps1 -Setup $folder\noArrowKeys-Setup.exe -OldSetup $folder\older-Setup.exe -Shots $folder\screenshots" `
+            -Credential (New-Object pscredential $user, $password) -LoadUserProfile -WorkingDirectory $folder -WindowStyle Hidden -RedirectStandardOutput $folder\result.txt -PassThru
+          $finished = $test.WaitForExit(300000)
+          $result = Get-Content $folder\result.txt
+          $result
+          "``````", ($result -join "`n"), "``````" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          if (!$finished -or $result[-1] -notmatch '^([1-9]\d*) of \1 checks passed$') { exit 1 }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots
+          path: C:\Users\Public\installer-test\screenshots
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      # A draft stays private until someone checks it and clicks Publish.
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          case "$(gh release view "$TAG" --json isDraft --jq .isDraft || echo none)" in
+            true) gh release delete "$TAG" --yes ;;    # an earlier try at the same version
+            false) echo "::error::$TAG is already published. Use a new version number."; exit 1 ;;
+          esac
+          cat > notes.md <<END
+          Hold Caps Lock and use I, J, K and L as arrow keys. For Windows 10 and 11 (64-bit).
+
+          **Download \`noArrowKeys-Setup.exe\` and open it.** You don't need AutoHotkey or an administrator.
+
+          If you already use AutoHotkey v2, you can run \`noArrowKeys.ahk\` instead.
+
+          ### Windows will probably warn you
+          These files aren't signed, so Windows and your browser don't know who made them.
+
+          - Your browser may hold the download back. In Edge, choose the three dots next to it, then **Keep**, **Show more** and **Keep anyway**.
+          - Windows may stop the installer from opening. Choose **More info**, then **Run anyway**.
+          - If Smart App Control is on, Windows blocks the installer completely. I don't recommend turning that off just for this.
+
+          The SHA-256 beside each file below shows whether yours is the one GitHub built. It doesn't prove the file is safe.
+
+          ### Licences
+          noArrowKeys uses the MIT licence. The two .exe files also contain AutoHotkey, which uses the GPL v2. Its licence and source code are attached.
+          END
+          gh release create "$TAG" release/* --draft --verify-tag --title "noArrowKeys ${TAG#v}" --notes-file notes.md

@@ -1,3 +1,6 @@
 # The script stays UTF-8 with Windows line endings on every computer.
 *.ahk text eol=crlf
+*.iss text eol=crlf
+*.ps1 text eol=crlf
 *.md  text
+*.ico binary

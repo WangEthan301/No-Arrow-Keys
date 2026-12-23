@@ -1,3 +1,6 @@
 # Design help for Claude Code. It includes text by Apple that is not ours to publish.
 .claude/
 skills-lock.json
+
+# Made by the build.
+build/
