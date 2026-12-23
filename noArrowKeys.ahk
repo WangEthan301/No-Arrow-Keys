@@ -1,5 +1,6 @@
 ﻿#Requires AutoHotkey v2.0
 #SingleInstance Off    ; CloseOtherCopies does this job, for copies in any folder
+#DllLoad "wtsapi32"
 
 global AppVersion := "0.9.0"
 
@@ -12,30 +13,25 @@ global StartupSwitches := "HKCU\Software\Microsoft\Windows\CurrentVersion\Explor
 
 global CapsNav := false
 global CapsUsed := false
-global WinHeld := false
 global ColorWindow := 0    ; the "Border colour" window, while it's open
 
 CloseOtherCopies()
 LoadColor()
 MakeTrayMenu()
-A_MenuMaskKey := "vkE8"    ; a key that does nothing, used to keep the Start menu closed
 UpdateBorder()
 SetTimer UpdateBorder, 250
+WatchForLockScreen()
 
 ; ----------------------------
 ; CAPSLOCK LOGIC
 ; ----------------------------
 
 *CapsLock:: {
-    global CapsNav, CapsUsed, WinHeld
+    global CapsNav, CapsUsed
     if CapsNav    ; key repeat, so it's still the same press
         return
     CapsNav := true
     CapsUsed := false
-
-    WinHeld := GetKeyState("LWin") || GetKeyState("RWin")
-    if WinHeld    ; hide it from Windows, for the reason given at *LWin below
-        Send "{Blind}{vkE8}{LWin Up}{RWin Up}"
 }
 
 *CapsLock Up:: {
@@ -54,27 +50,40 @@ SetTimer UpdateBorder, 250
 *k::SendArrow("Down")
 *l::SendArrow("Right")
 
-; Windows locks the PC on Win+L, and a script can't block that shortcut. To keep
-; Caps+Win+L from setting it off, the Win key is hidden from Windows while Caps Lock is
-; held, and SendArrow adds it to each arrow instead.
-*LWin::
-*RWin::
-{
-    global WinHeld := true
-}
-
-*LWin Up::
-*RWin Up::
-{
-    global WinHeld := false
-}
-
 #HotIf
 
 SendArrow(key)
 {
     global CapsUsed := true
-    SendInput "{Blind}" (WinHeld ? "#" : "") "{" key "}"
+    ; Not SendInput. It stops the script from seeing keys for a moment, so letting go of
+    ; Caps Lock could be missed and I, J, K and L would stay stuck as arrows.
+    SetKeyDelay -1
+    SendEvent "{Blind}{" key "}"
+}
+
+; Scripts can't see keys being released on the lock screen or an administrator prompt.
+; Without this, letting go of Caps Lock there would also leave the letters stuck.
+WatchForLockScreen()
+{
+    OnMessage 0x2B1, (*) => ForgetCapsLock()    ; Windows sends this when the PC locks or unlocks
+    DllCall("wtsapi32\WTSRegisterSessionNotification", "ptr", A_ScriptHwnd, "uint", 0)
+    SetTimer CheckForPrompt, 250
+}
+
+CheckForPrompt()
+{
+    if !CapsNav
+        return
+    if desktop := DllCall("OpenInputDesktop", "uint", 0, "int", false, "uint", 1, "ptr")
+        DllCall("CloseDesktop", "ptr", desktop)
+    else    ; Windows doesn't let scripts open the screen that prompts are shown on
+        ForgetCapsLock()
+}
+
+ForgetCapsLock()
+{
+    global CapsNav := false
+    global CapsUsed := true    ; so letting go later doesn't switch Caps Lock
 }
 
 ; ----------------------------

@@ -10,6 +10,7 @@ Arrow keys without moving your hands. Hold Caps Lock and use I, J, K and L.
 | L | Right |
 
 - Shift, Ctrl, Alt and Win still combine with the arrows. For example, Caps Lock + Shift + L selects text to the right.
+- The one exception is Caps Lock + Win + L. It locks the PC, because Windows reserves Win + L.
 - Tap Caps Lock on its own to turn it on or off as usual.
 - A coloured border surrounds your main monitor while Caps Lock is on.
 
