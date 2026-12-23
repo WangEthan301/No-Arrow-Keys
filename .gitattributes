@@ -1,0 +1,3 @@
+# The script stays UTF-8 with Windows line endings on every computer.
+*.ahk text eol=crlf
+*.md  text
