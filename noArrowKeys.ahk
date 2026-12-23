@@ -1,4 +1,5 @@
 ﻿#Requires AutoHotkey v2.0
+#SingleInstance Off    ; CloseOtherCopies does this job, for copies in any folder
 
 global AppVersion := "0.9.0"
 
@@ -14,6 +15,7 @@ global CapsUsed := false
 global WinHeld := false
 global ColorWindow := 0    ; the "Border colour" window, while it's open
 
+CloseOtherCopies()
 LoadColor()
 MakeTrayMenu()
 A_MenuMaskKey := "vkE8"    ; a key that does nothing, used to keep the Start menu closed
@@ -337,4 +339,39 @@ StartupShortcuts()
 IsNoArrowKeys(text)
 {
     return text ~= "i)\\noArrowKeys[^\\]*\.(ahk|exe)\b"
+}
+
+; ----------------------------
+; ONE COPY AT A TIME
+; ----------------------------
+
+; The newest copy wins, whether it's the .ahk or the .exe.
+CloseOtherCopies()
+{
+    ; Copies started at the same moment take turns, or they could close each other.
+    ; Sleep lets this copy be closed while it waits for its turn.
+    turn := DllCall("CreateMutex", "ptr", 0, "int", false, "str", "noArrowKeys is starting", "ptr")
+    Loop 250
+    {
+        if DllCall("WaitForSingleObject", "ptr", turn, "uint", 0) != 0x102    ; 0x102 = not yet
+            break
+        Sleep 20
+    }
+    Sleep -1
+
+    DetectHiddenWindows true
+    for id in WinGetList("ahk_class AutoHotkey")
+    {
+        try
+        {
+            if id = A_ScriptHwnd || !IsNoArrowKeys(WinGetTitle(id))
+                continue
+            pid := WinGetPID(id)
+            WinClose id, , 2
+            if WinExist(id)
+                ProcessClose pid
+        }
+    }
+    DllCall("ReleaseMutex", "ptr", turn)
+    DllCall("CloseHandle", "ptr", turn)
 }
