@@ -46,7 +46,7 @@ WizardSelectTasks=Install noArrowKeys
 SelectTasksDesc=Hold Caps Lock and use I, J, K and L as arrow keys.
 SelectTasksLabel2=noArrowKeys runs in the background. Let it start with Windows if you want the keys to work every time you sign in.
 FinishedHeadingLabel=noArrowKeys is installed
-FinishedLabel=Hold Caps Lock and press I, J, K or L to move up, left, down or right.%n%nTo change the border colour or exit, right-click the green key icon near the clock. It may be behind the ^ arrow.
+FinishedLabel=Hold Caps Lock and press I, J, K or L to move up, left, down or right.%n%nTo change the border colour or exit, right-click the green icon with an exclamation mark near the clock. It may be behind the ^ arrow.
 ConfirmUninstall=Do you want to remove %1? This also deletes your saved border colour.
 
 [Tasks]

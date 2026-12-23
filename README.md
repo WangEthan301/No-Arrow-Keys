@@ -21,7 +21,7 @@ Arrow keys without moving your hands. Hold Caps Lock and use I, J, K and L.
 You need Windows 10 or 11 (64-bit). You don't need AutoHotkey or an administrator.
 
 1. Download [`noArrowKeys-Setup.exe`](https://github.com/WangEthan301/No-Arrow-Keys/releases/latest/download/noArrowKeys-Setup.exe) and open it.
-2. Click through it. A green key icon appears near the clock. It may be behind the **^** arrow.
+2. Click through it. A green icon with an exclamation mark appears near the clock. It may be behind the **^** arrow.
 
 To update, open the newer installer. It keeps your colour.
 
