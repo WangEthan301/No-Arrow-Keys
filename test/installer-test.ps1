@@ -221,6 +221,13 @@ function Invoke-Silently($File) {
     $process.ExitCode
 }
 
+# The webpage puts the picked colour in the installer's name, and a browser may add a number.
+function Get-ColouredSetup($Colour) {
+    $file = "$env:TEMP\noArrowKeys-Setup-$Colour (1).exe"
+    Copy-Item $Setup $file
+    $file
+}
+
 function Remove-AppThenUninstall {
     Wait-For { (Get-App).Count -eq 1 } | Out-Null; Get-App | Stop-Process; Pause-For 500; Remove-Item $exe
     Invoke-Silently (Get-Registered)[0].UninstallString.Trim('"') | Out-Null
@@ -303,8 +310,9 @@ try {
     Select-TrayItem 'Start with Windows'
     Check 'turning it on in the tray makes the same shortcut' (Test-OneShortcut) (Get-Shortcuts)
     $made = $shell.CreateShortcut("$startup\My arrow keys.lnk"); $made.TargetPath = 'C:\Tools\noArrowKeys.ahk'; $made.Save()
-    $ticked = Install-App $Setup 'again'
+    $ticked = Install-App (Get-ColouredSetup '00AA55') 'again'
     Check 'the checkbox shows that startup is on' $ticked
+    Check 'a colour in the installer''s name does not replace the saved one' ((Get-Content $settings -Raw) -match 'Color=0x3366FF') (Get-Content $settings -Raw)
     Check 'a second, hand-made shortcut is cleaned up' (Test-OneShortcut) (Get-Shortcuts)
     Set-WindowsSwitch 3
     $ticked = Install-App $Setup 'switched-off' $true
@@ -345,6 +353,20 @@ try {
     Check 'it is gone from the Start menu' (!(Test-Path $startMenu))
     Check 'the saved colour is gone' (!(Test-Path "$env:APPDATA\noArrowKeys"))
     Check 'Windows no longer lists it' ((Get-Registered).Count -eq 0)
+
+    Write-Host "`nA colour picked on the webpage"
+    Install-App (Get-ColouredSetup 'ff3b30') 'picked' | Out-Null
+    Check 'the installer saves the colour in its name' ((Get-Content $settings -Raw -ErrorAction SilentlyContinue) -match 'Color=0xFF3B30') (Get-Content $settings -Raw -ErrorAction SilentlyContinue)
+    Get-MainWindow | Out-Null
+    $caps = [Win]::CapsLock(); Press-Key 0x14; Pause-For 500
+    Check 'the app starts with that colour' ([Win]::CapsLock() -ne $caps -and "$(Get-Border)" -eq 'FF3B30 FF3B30 FF3B30 FF3B30') "$(Get-Border)"
+    Press-Key 0x14; Pause-For 300
+    Invoke-Silently (Get-Registered)[0].UninstallString.Trim('"') | Out-Null
+    Wait-For { !(Test-Path $folder) } | Out-Null; Pause-For 500
+    Invoke-Silently (Get-ColouredSetup 'banana') | Out-Null
+    Check 'a name without a colour code is ignored' ((Get-App).Count -eq 1 -and !(Test-Path $settings)) (Get-Content $settings -Raw -ErrorAction SilentlyContinue)
+    Invoke-Silently (Get-Registered)[0].UninstallString.Trim('"') | Out-Null
+    Wait-For { !(Test-Path $folder) } | Out-Null; Pause-For 500
 
     Write-Host "`nUninstall after an antivirus deleted the app"
     Invoke-Silently $Setup | Out-Null

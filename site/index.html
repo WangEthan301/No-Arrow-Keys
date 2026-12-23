@@ -61,8 +61,8 @@ b { font-weight: 600; }
 .top .icon { width: 88px; height: 88px; }
 .lead { font-size: 1.375rem; line-height: 1.875rem; margin-bottom: 32px; text-wrap: balance; }
 .button {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 50px; padding: 0 28px; border: 0; border-radius: 14px;
+  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 0.3em;
+  min-height: 50px; padding: 6px 28px; border: 0; border-radius: 14px;
   background: var(--mint); color: var(--navy);
   font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
   transition: transform 0.15s, opacity 0.15s;
@@ -72,8 +72,10 @@ b { font-weight: 600; }
 .button.plain { background: var(--glacier); min-height: 44px; }
 .second { margin: 8px 0 20px; }
 .second a { padding: 10px 0; }    /* easier to tap */
-#with b { color: var(--colour); }
-#with.light b { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--navy); line-height: 1.25rem; }
+/* The picked colour's code. It gets navy behind it if it's too light for white. */
+.with b { color: var(--colour); }
+.with.light b, .button .with b { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--page); line-height: 1.25rem; }
+.with.light b, .button .with.light b { background: var(--navy); }
 
 /* The border demo */
 #border {
@@ -144,15 +146,15 @@ footer{
   <header class="top">
     <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#0c1b48"/><path fill="#ffffff" d="M24 72h24v72H24zM24 160h24v24H24z"/><path fill="#62a7ea" d="M120 104h64l-32-32zM120 136h64l-32 32zM104 120v64l-32-32zM200 120v64l32-32z"/></svg>
     <h1>noArrowKeys</h1>
-    <p class="lead">Hold Caps Lock and use I, J, K and L as&nbsp;arrow&nbsp;keys.</p>
-    <a class="button" href="https://github.com/WangEthan301/No-Arrow-Keys/releases/latest/download/noArrowKeys-Setup.exe">Download for Windows</a>
-    <p class="second">or <a id="script" href="noArrowKeys.ahk" download="noArrowKeys.ahk">get the .ahk script<span id="with" hidden> with <b></b></span></a> if you already have AutoHotkey&nbsp;v2</p>
+    <p class="lead">Hold Caps Lock and use IJKL as arrow keys.</p>
+    <a id="setup" class="button" href="https://github.com/WangEthan301/No-Arrow-Keys/releases/latest/download/noArrowKeys-Setup.exe">Download for Windows<span class="with" hidden> with <b></b></span></a>
+    <p class="second">or <a id="script" href="noArrowKeys.ahk" download="noArrowKeys.ahk">get the .ahk script<span class="with" hidden> with <b></b></span></a> if you already have AutoHotkey&nbsp;v2</p>
     <p class="quiet"><span id="version"></span>Windows 10 and 11 only (64-bit). Free and open&nbsp;source.</p>
   </header>
 
   <section>
     <h2>Customise your border</h2>
-    <p>While Caps Lock is on, the app puts a coloured border around your main monitor. Try toggling it on this page with the switch, or Caps Lock itself.</p>
+    <p>While Caps Lock is on, the app puts a coloured border around your main monitor. Try toggling it on this page with the switch, or Caps Lock itself.<span id="both" hidden> Both downloads come with the colour you pick here, unless you've already saved one in the app.</span></p>
     <div class="card demo">
       <div id="wheel" role="slider" tabindex="0" aria-label="Colour" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" aria-describedby="wheel-keys"><i></i></div>
       <div>
@@ -252,13 +254,26 @@ function tooLight(code) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.29;
 }
 
-// Puts the chosen colour in the .ahk download, and shows its code in that colour. Light ones get navy behind them.
+// Puts the chosen colour in both downloads, and shows its code there.
 function showDownload() {
-  const link = get('script'), label = get('with'), isDefault = hex === original;
+  const link = get('script'), button = get('setup'), isDefault = hex === original;
   if (link.href.startsWith('blob:')) URL.revokeObjectURL(link.href);
   link.href = isDefault || !script ? 'noArrowKeys.ahk' : URL.createObjectURL(new Blob([
     script.replace(/^(global BorderColor := ")0x[0-9a-f]{6}/mi, (all, start) => `${start}0x${hex.slice(1)}`)], { type: 'text/plain' }));
-  label.hidden = !isDefault && !script;    // without the script, the page can't put a colour in it
+  showCode(link, isDefault || script);
+
+  // The installer is always the same file. It reads the colour from its own name.
+  // A page can only name a file from its own site, so this needs the copy next to the page.
+  const named = !isDefault && setupHere;
+  button.href = named ? 'noArrowKeys-Setup.exe' : releaseSetup;
+  button.download = named ? `noArrowKeys-Setup-${hex.slice(1)}.exe` : '';
+  showCode(button, isDefault || setupHere);
+}
+
+// Only shown when that download really has the colour.
+function showCode(link, hasColour) {
+  const label = link.querySelector('.with');
+  label.hidden = !hasColour;
   label.lastElementChild.textContent = hex;
   label.classList.toggle('light', tooLight(hex));
 }
@@ -323,7 +338,8 @@ for (const type of ['keydown', 'keyup', 'pointerdown', 'pointermove']) {
 }
 
 // The version, the default colour and thickness, and the .ahk download all come from the script itself.
-let script = '', original = '#45C992';
+let script = '', original = '#45C992', setupHere = false;
+const releaseSetup = get('setup').href;
 hex = original;
 colour = fromHex(hex);
 show();
@@ -344,6 +360,13 @@ try {
   // The page still works. It just can't show the version or put a colour in the script.
 }
 show();
+try {
+  setupHere = (await fetch('noArrowKeys-Setup.exe', { method: 'HEAD' })).ok;
+} catch {
+  // Without its own copy, the page offers the one on GitHub, which starts with the default colour.
+}
+get('both').hidden = !setupHere;
+showDownload();
 </script>
 </body>
 </html>

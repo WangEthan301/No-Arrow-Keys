@@ -1,4 +1,4 @@
-# Publishes the page at https://wangethan301.github.io/No-Arrow-Keys/, with noArrowKeys.ahk next to it.
+# Publishes the page at https://wangethan301.github.io/No-Arrow-Keys/, with noArrowKeys.ahk and the installer next to it.
 name: Page
 
 on:
@@ -43,13 +43,14 @@ jobs:
         with:
           persist-credentials: false
 
-      # The page reads its version, colour and .ahk download from this file, so they match the installer it offers.
-      - name: Add the script from the newest release
+      # The page reads its version, colour and .ahk download from the script, so they match the installer it offers.
+      # It needs its own copy of the installer to put the picked colour in the file's name.
+      - name: Add the script and the installer from the newest release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view --json tagName --jq .tagName 2> error.txt; then
-            gh release download --pattern noArrowKeys.ahk --dir site
+            gh release download --pattern noArrowKeys.ahk --pattern noArrowKeys-Setup.exe --dir site
           elif grep -q 'release not found' error.txt; then
             echo "Nothing is published yet, so this uses the script on main."
             cp noArrowKeys.ahk site

@@ -24,7 +24,7 @@ global HeldLetter := ""    ; the letter being held down as an arrow
 global ColorWindow := 0    ; the "Border colour" window, while it's open
 
 if A_Args.Length
-    RunCommand(A_Args[1])
+    RunCommand(A_Args*)
 
 CloseOtherCopies()
 LoadColor()
@@ -217,9 +217,21 @@ MainMonitorScale()
 LoadColor()
 {
     global BorderColor
-    saved := ReadColor(IniRead(SettingsFile, "Border", "Color", ""))
+    saved := SavedColor()
     if saved != ""
         BorderColor := saved
+}
+
+SavedColor()
+{
+    return ReadColor(IniRead(SettingsFile, "Border", "Color", ""))
+}
+
+StoreColor(color)
+{
+    SplitPath SettingsFile, , &folder
+    DirCreate folder
+    IniWrite color, SettingsFile, "Border", "Color"
 }
 
 ; Accepts #45C992, 45c992 or 0x45C992. Returns 0x45C992, or "" if it isn't a colour code.
@@ -284,11 +296,7 @@ ShowColorWindow(*)
             return
         problem := ""
         try
-        {
-            SplitPath SettingsFile, , &folder
-            DirCreate folder
-            IniWrite color, SettingsFile, "Border", "Color"
-        }
+            StoreColor(color)
         catch as err
             problem := err.Message
         before := color
@@ -473,7 +481,7 @@ CloseCopies(test)
 ; The installer and uninstaller run the app with one of these instead of having their own
 ; code for it, so they always agree with the tray menu. The app does that one job and
 ; closes again. Its exit code is the answer.
-RunCommand(command)
+RunCommand(command, value := "", *)
 {
     thisFile := title => InStr(title, A_ScriptFullPath) = 1
     answer := 0
@@ -487,6 +495,12 @@ RunCommand(command)
                 SetStartup(true)
             case "/startup-off":
                 SetStartup(false)
+            case "/colour":    ; the colour picked on the webpage. A saved one stays.
+                color := ReadColor(value)
+                if color = ""
+                    throw ValueError("Not a colour code")
+                if SavedColor() = ""
+                    StoreColor(color)
             case "/close":    ; 1 = it's still open
                 answer := !CloseCopies(thisFile)
             case "/uninstall":

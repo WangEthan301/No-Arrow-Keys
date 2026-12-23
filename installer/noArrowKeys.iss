@@ -97,6 +97,27 @@ begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
 end;
 
+// The webpage puts the picked colour in this file's name, such as noArrowKeys-Setup-FF3B30.exe.
+// A browser may add to it, as in noArrowKeys-Setup-FF3B30 (1).exe. Returns '' if there's no colour.
+function PickedColour: String;
+var
+  Name, Colour: String;
+  Start, I: Integer;
+begin
+  Result := '';
+  Name := Uppercase(ExtractFileName(ExpandConstant('{srcexe}')));
+  Start := Pos('-SETUP-', Name);
+  if Start = 0 then
+    Exit;
+  Colour := Copy(Name, Start + 7, 6);
+  for I := 1 to 6 do
+    if Pos(Copy(Name, Start + 6 + I, 1), '0123456789ABCDEF') = 0 then
+      Exit;
+  if Pos(Copy(Name, Start + 13, 1), '. (') = 0 then
+    Exit;
+  Result := Colour;
+end;
+
 function CantClose(const WhatNext: String): String;
 begin
   Result := 'noArrowKeys is open and Windows won''t let this program close it. It may be running as administrator.'
@@ -121,6 +142,8 @@ begin
       Command := '/startup-off';
     if AskApp(Command) <> 0 then
       SuppressibleMsgBox('Start with Windows couldn''t be changed. You can try again from the tray icon.', mbError, MB_OK, IDOK);
+    if (PickedColour <> '') and (AskApp('/colour ' + PickedColour) <> 0) then
+      SuppressibleMsgBox('Your border colour couldn''t be saved. You can choose it again from the tray icon.', mbError, MB_OK, IDOK);
   end;
 end;
 
