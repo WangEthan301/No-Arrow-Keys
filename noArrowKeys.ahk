@@ -12,7 +12,7 @@ global AppVersion := "1.0.0"
 ;@Ahk2Exe-SetCopyright Copyright (c) 2026 CheesyintheHead
 
 ; A colour saved from the tray menu is used instead of this one.
-global BorderColor := "0x66bb6a"
+global BorderColor := "0x45c992"
 global BorderThickness := 6    ; at 100% display scaling
 
 global SettingsFile := A_AppData "\noArrowKeys\settings.ini"
@@ -222,7 +222,7 @@ LoadColor()
         BorderColor := saved
 }
 
-; Accepts #66BB6A, 66bb6a or 0x66BB6A. Returns 0x66BB6A, or "" if it isn't a colour code.
+; Accepts #45C992, 45c992 or 0x45C992. Returns 0x45C992, or "" if it isn't a colour code.
 ReadColor(text)
 {
     return RegExMatch(Trim(text), "i)^(#|0x)?([0-9a-f]{6})$", &m) ? "0x" StrUpper(m[2]) : ""
@@ -241,7 +241,7 @@ ShowColorWindow(*)
     before := BorderColor
     ColorWindow := Gui(, "Border colour")
     ColorWindow.SetFont("s9", "Segoe UI")
-    ColorWindow.AddText(, "Colour code, such as #66BB6A:")
+    ColorWindow.AddText(, "Colour code, such as #45C992:")
     code := ColorWindow.AddEdit("w110", StrReplace(ReadColor(before), "0x", "#"))
     choose := ColorWindow.AddButton("x+8 yp-1 w110", "Choose...")
     save := ColorWindow.AddButton("xm y+16 w110 Default", "Save")
@@ -306,7 +306,7 @@ ShowColorWindow(*)
     }
 }
 
-; Windows' own colour picker. Returns a colour like 0x66BB6A, or "" if it was cancelled.
+; Windows' own colour picker. Returns a colour like 0x45C992, or "" if it was cancelled.
 PickColor(owner, start)
 {
     static custom := Buffer(64, 0)    ; the picker's 16 custom colours

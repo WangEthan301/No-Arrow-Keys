@@ -5,39 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>noArrowKeys: arrow keys without moving your hands</title>
 <meta name="description" content="A small, free app for Windows. Hold Caps Lock and use I, J, K and L as arrow keys.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.5' fill='%2366bb6a'/%3E%3Cpath fill='%231c1c1e' d='M1 4h2v4H1zM1 9h2v2H1zM8 6h4l-2-2zM8 8h4l-2 2zM7 7v4L5 9zM13 7v4l2-2z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.5' fill='%230c1b48'/%3E%3Cpath fill='%23fff' d='M1 4h2v4H1zM1 9h2v2H1z'/%3E%3Cpath fill='%2362a7ea' d='M8 6h4l-2-2zM8 8h4l-2 2zM7 7v4L5 9zM13 7v4l2-2z'/%3E%3C/svg%3E">
 <style>
-/* Colours and sizes follow the apple-design skill, github.com/dickwu/apple-design-skill (MIT licence). */
+/* Sizes follow the apple-design skill, github.com/dickwu/apple-design-skill (MIT licence). */
 :root {
-  color-scheme: light dark;
+  color-scheme: only light;  /* white for everyone, even in a browser set to dark */
+  --glacier: #62a7ea;        /* the keys, Copy Code and the switch. The text on it is navy, because white is too hard to read there. */
+  --navy: #0c1b48;           /* text, the slider and the outline around the selected control */
+  --mint: #45c992;           /* the download button, and the border until someone picks a colour. The text on it is navy too. */
   --page: #ffffff;
-  --card: #f2f2f7;
-  --text: #000000;
-  --text-2: rgba(60, 60, 67, 0.73);
-  --line: rgba(60, 60, 67, 0.29);
-  --fill: rgba(120, 120, 128, 0.12);
-  --switch-off: #d1d1d6;
-  --switch-on: #34c759;
-  --blue: #007aff;
-  --blue-button: #0071ec;    /* white text on it has a contrast of 4.59 */
-  --blue-text: #0062ce;
-  --colour: #66bb6a;         /* the border. Its real defaults come from noArrowKeys.ahk. */
+  --card: #ecf4fc;
+  --text: var(--navy);
+  --text-2: rgba(12, 27, 72, 0.7);
+  --line: rgba(12, 27, 72, 0.18);
+  --fill: #cae1f8;
+  --switch-off: #b4becf;
+  --colour: #45c992;         /* the border. Its real defaults come from noArrowKeys.ahk. */
   --thickness: 6px;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #000000;
-    --card: #1c1c1e;
-    --text: #ffffff;
-    --text-2: rgba(235, 235, 245, 0.6);
-    --line: rgba(84, 84, 88, 0.6);
-    --fill: rgba(120, 120, 128, 0.24);
-    --switch-off: #39393d;
-    --switch-on: #30d158;
-    --blue: #0a84ff;
-    --blue-button: #0974df;
-    --blue-text: #3f9eff;
-  }
 }
 @media (prefers-contrast: more) {
   :root { --text-2: var(--text); --line: var(--text); }
@@ -51,19 +35,27 @@ body {
   font: 1.0625rem/1.5rem -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
-main { max-width: 720px; margin: 0 auto; padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+main { max-width: 720px; margin: 0 auto; padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) 64px max(20px, env(safe-area-inset-left)); }
+/* Reaches both edges of the page. Its text lines up with the column above. */
+footer {
+  padding: 24px max(20px, env(safe-area-inset-right), 50% - 340px) calc(28px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left), 50% - 340px);
+  background: var(--card); color: var(--text-2); font-size: 0.8125rem; line-height: 1.125rem;
+}
+footer p { margin: 0 0 8px; }
+footer p:last-child { margin: 0; }
+footer a { padding: 6px 0; }    /* easier to tap */
 h1 { margin: 20px 0 8px; font-size: clamp(2.125rem, 9vw, 3.5rem); line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
 h2 { margin: 56px 0 8px; font-size: 1.75rem; line-height: 2.125rem; font-weight: 700; letter-spacing: -0.02em; }
 h3 { margin: 24px 0 4px; font-size: 1.0625rem; font-weight: 600; }
 p, ul { margin: 0 0 12px; }
 ul { padding-left: 1.25em; }
 li { margin: 6px 0; }
-a { color: var(--blue-text); }
+a { color: var(--text); text-decoration: underline 2px var(--glacier); text-underline-offset: 3px; }
 b { font-weight: 600; }
 .quiet { color: var(--text-2); }
 .card { background: var(--card); border-radius: 22px; padding: 24px; margin-top: 20px; }
 .card > :last-child { margin-bottom: 0; }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; border-radius: 6px; }
 
 .top { padding-top: 72px; text-align: center; }
 .top .icon { width: 88px; height: 88px; }
@@ -71,15 +63,17 @@ b { font-weight: 600; }
 .button {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 50px; padding: 0 28px; border: 0; border-radius: 14px;
-  background: var(--blue-button); color: #ffffff;
+  background: var(--mint); color: var(--navy);
   font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
   transition: transform 0.15s, opacity 0.15s;
 }
 .button:focus-visible { border-radius: 14px; }
 .button:active { transform: scale(0.97); opacity: 0.85; }
-.button.plain { background: var(--fill); color: var(--blue-text); min-height: 44px; }
+.button.plain { background: var(--glacier); min-height: 44px; }
 .second { margin: 8px 0 20px; }
 .second a { padding: 10px 0; }    /* easier to tap */
+#with b { color: var(--colour); }
+#with.light b { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--navy); line-height: 1.25rem; }
 
 /* The border demo */
 #border {
@@ -110,16 +104,16 @@ input { font: inherit; color: inherit; margin: 0; }
 }
 #caps::before { content: ""; position: absolute; inset: 2px auto 2px 2px; width: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2); transition: transform 0.25s; }
 #caps::after { content: ""; position: absolute; inset: -7px -4px; }    /* easier to tap */
-#caps:checked { background: var(--switch-on); }
+#caps:checked { background: var(--glacier); }
 #caps:checked::before { transform: translateX(20px); }
 #caps:focus-visible { border-radius: 16px; }
-#brightness { width: 100%; max-width: 170px; height: 44px; accent-color: var(--blue); cursor: pointer; }
+#brightness { width: 100%; max-width: 170px; height: 44px; accent-color: var(--navy); cursor: pointer; }
 #code { width: 7em; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill); text-align: center; font-variant-numeric: tabular-nums; }
 
 /* The picture of the keys */
 .keys { display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 16px; padding: 12px 0 24px; }
 .keys div { display: grid; grid-template-columns: repeat(3, 58px); gap: 6px; }
-.keys span { display: flex; align-items: center; justify-content: center; gap: 6px; height: 58px; border-radius: 10px; background: var(--fill); font-weight: 600; }
+.keys span { display: flex; align-items: center; justify-content: center; gap: 6px; height: 58px; border-radius: 10px; background: var(--glacier); font-weight: 600; }
 .keys span:nth-child(1) { grid-column: 2; }
 .keys span:nth-child(2) { grid-column: 1; }
 .keys > span { width: 116px; }
@@ -136,35 +130,39 @@ input { font: inherit; color: inherit; margin: 0; }
   #caps { appearance: auto; -webkit-appearance: checkbox; width: 24px; height: 24px; }
   #caps::before, #caps::after { content: none; }
   .button, #code, .keys span, .card { border: 1px solid; }
+  footer { border-top: 1px solid; }
+}
+
+footer{
+  text-align: center;
 }
 </style>
 </head>
 <body>
-<div id="border" aria-hidden="true"></div>
+<div id="border" class="on" aria-hidden="true"></div>
 <main>
   <header class="top">
-    <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#66bb6a"/><path fill="#1c1c1e" d="M24 72h24v72H24zM24 160h24v24H24zM120 104h64l-32-32zM120 136h64l-32 32zM104 120v64l-32-32zM200 120v64l32-32z"/></svg>
+    <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#0c1b48"/><path fill="#ffffff" d="M24 72h24v72H24zM24 160h24v24H24z"/><path fill="#62a7ea" d="M120 104h64l-32-32zM120 136h64l-32 32zM104 120v64l-32-32zM200 120v64l32-32z"/></svg>
     <h1>noArrowKeys</h1>
     <p class="lead">Hold Caps Lock and use I, J, K and L as&nbsp;arrow&nbsp;keys.</p>
     <a class="button" href="https://github.com/WangEthan301/No-Arrow-Keys/releases/latest/download/noArrowKeys-Setup.exe">Download for Windows</a>
-    <p class="second">or <a id="script" href="noArrowKeys.ahk" download="noArrowKeys.ahk">get the .ahk script<span id="with"></span></a> if you use AutoHotkey&nbsp;v2</p>
+    <p class="second">or <a id="script" href="noArrowKeys.ahk" download="noArrowKeys.ahk">get the .ahk script<span id="with" hidden> with <b></b></span></a> if you already have AutoHotkey&nbsp;v2</p>
     <p class="quiet"><span id="version"></span>Windows 10 and 11 only (64-bit). Free and open&nbsp;source.</p>
   </header>
 
   <section>
-    <h2>Try the border</h2>
-    <p>While Caps Lock is on, the app puts a coloured border around your main monitor. Press Caps Lock, or use the switch, to see it around this window.</p>
+    <h2>Customise your border</h2>
+    <p>While Caps Lock is on, the app puts a coloured border around your main monitor. Try toggling it on this page with the switch, or Caps Lock itself.</p>
     <div class="card demo">
       <div id="wheel" role="slider" tabindex="0" aria-label="Colour" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" aria-describedby="wheel-keys"><i></i></div>
       <div>
-        <label class="row">Caps Lock <input id="caps" type="checkbox" role="switch" autocomplete="off"></label>
+        <label class="row">Caps Lock <input id="caps" type="checkbox" role="switch" autocomplete="off" checked></label>
         <label class="row">Brightness <input id="brightness" type="range" min="0" max="100"></label>
         <label class="row">Colour code <input id="code" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <button id="copy" class="button plain" type="button" aria-live="polite">Copy Code</button>
       </div>
     </div>
     <p id="wheel-keys" hidden>Left and right change the colour. Up and down change how strong it is.</p>
-    <p class="quiet" style="margin-top: 16px">To use your colour in the app, copy its code. Then right-click the green icon with an exclamation mark near the clock (it may be behind the <b>^</b> arrow), choose <b>Border colour...</b>, paste the code and choose <b>Save</b>. The .ahk script above already has your colour, unless you've saved another one in the app before.</p>
     <noscript><p>The border demo needs JavaScript. The downloads work without it.</p></noscript>
   </section>
 
@@ -176,48 +174,40 @@ input { font: inherit; color: inherit; margin: 0; }
         <div><span>I ↑</span><span>J ←</span><span>K ↓</span><span>L →</span></div>
       </div>
       <ul>
-        <li>Shift, Ctrl, Alt and Win still combine with the arrows. For example, Caps Lock + Shift + L selects text to the right.</li>
-        <li>The one exception is Caps Lock + Win + L. It locks the PC, because Windows reserves Win + L.</li>
         <li>Tap Caps Lock on its own to turn it on or off as usual.</li>
       </ul>
       <h3>Where it doesn't work</h3>
       <ul>
-        <li>On Mac, Linux, phones and tablets. It's for Windows only.</li>
+        <li>On Mac, Linux, phones and tablets. It's for <strong>Windows only</strong>.</li>
         <li>In programs running as administrator, because Windows blocks it there.</li>
-        <li>With Japanese keyboards, where Caps Lock switches how you type instead.</li>
         <li>With some online games. Their cheat protection can refuse to run while the app is open, because it's made with AutoHotkey. Exit the app before you play.</li>
       </ul>
     </div>
   </section>
 
   <section>
-    <h2>Windows will probably warn you</h2>
+    <h2>Windows warnings</h2>
     <div class="card">
-      <p>These files aren't signed, so Windows and your browser don't know who made them.</p>
+      <p>The files aren't signed, so your browser and Windows don't know who made them.</p>
       <ul>
-        <li>Your browser may hold the download back. In Edge, choose the three dots next to it, then <b>Keep</b>, <b>Show more</b> and <b>Keep anyway</b>.</li>
+        <li>Your browser may prevent the download. Select the 3 dots next to it, <b>Keep</b>, <b>Show more</b> and <b>Keep anyway</b>.</li>
         <li>Windows may stop the installer from opening. Choose <b>More info</b>, then <b>Run anyway</b>.</li>
-        <li>An antivirus program may block the app by mistake. I don't recommend turning yours off for this.</li>
-        <li>If Smart App Control is on, Windows blocks the installer completely. I don't recommend turning that off either.</li>
+        <li>An antivirus program may block the app. Add <strong>only</strong> this program to your whitelist.</li>
       </ul>
-      <p>All the code is public. The SHA-256 on the <a href="https://github.com/WangEthan301/No-Arrow-Keys/releases/latest">release page</a> shows whether your file is the one GitHub built from it. It doesn't prove that the file is safe.</p>
-    </div>
-  </section>
-
-  <section>
-    <h2>Source code and licences</h2>
-    <div class="card">
-      <p>The <a href="https://github.com/WangEthan301/No-Arrow-Keys">source code</a> is on GitHub under the <a href="https://github.com/WangEthan301/No-Arrow-Keys/blob/main/LICENSE">MIT licence</a>.</p>
-      <p>The app and its installer also contain <a href="https://www.autohotkey.com/">AutoHotkey</a>, which uses the <a href="https://github.com/WangEthan301/No-Arrow-Keys/blob/main/licenses/AutoHotkey.txt">GPL v2</a>. Its source code comes with every release.</p>
     </div>
   </section>
 </main>
+
+<footer>
+  <p>The <a href="https://github.com/WangEthan301/No-Arrow-Keys">source code</a> is on GitHub under the <a href="https://github.com/WangEthan301/No-Arrow-Keys/blob/main/LICENSE">MIT licence</a>.</p>
+  <p>The app and its installer also contain <a href="https://www.autohotkey.com/">AutoHotkey</a>, which uses the <a href="https://github.com/WangEthan301/No-Arrow-Keys/blob/main/licenses/AutoHotkey.txt">GPL v2</a>. Its source code comes with every release.</p>
+</footer>
 
 <script type="module">
 const get = id => document.getElementById(id);
 const wheel = get('wheel'), caps = get('caps'), brightness = get('brightness'), code = get('code'), copy = get('copy');
 
-// The chosen colour, twice: hue 0-360 with saturation and value 0-1 for the wheel, and as a code like #66BB6A.
+// The chosen colour, twice: hue 0-360 with saturation and value 0-1 for the wheel, and as a code like #45C992.
 let colour = {}, hex = '';
 
 function toHex({ h, s, v }) {
@@ -235,7 +225,7 @@ function fromHex(text) {
   return { h: (h * 60 + 360) % 360, s: v ? range / v : 0, v };
 }
 
-// Accepts the same codes as the app: #66BB6A, 66bb6a or 0x66BB6A.
+// Accepts the same codes as the app: #45C992, 45c992 or 0x45C992.
 const readCode = text => text.trim().match(/^(?:#|0x)?([0-9a-f]{6})$/i)?.[1].toUpperCase();
 
 function showBorder(on) {
@@ -256,13 +246,21 @@ function show() {
   showDownload();
 }
 
-// Puts the chosen colour in the .ahk download.
+// True when a colour is too light to read on white: less than about 3:1, the lowest contrast for bold text.
+function tooLight(code) {
+  const [r, g, b] = code.match(/[0-9a-f]{2}/gi).map(x => (parseInt(x, 16) / 255) ** 2.2);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.29;
+}
+
+// Puts the chosen colour in the .ahk download, and shows its code in that colour. Light ones get navy behind them.
 function showDownload() {
-  const link = get('script'), changed = script && hex !== original;
+  const link = get('script'), label = get('with'), isDefault = hex === original;
   if (link.href.startsWith('blob:')) URL.revokeObjectURL(link.href);
-  link.href = !changed ? 'noArrowKeys.ahk' : URL.createObjectURL(new Blob([
+  link.href = isDefault || !script ? 'noArrowKeys.ahk' : URL.createObjectURL(new Blob([
     script.replace(/^(global BorderColor := ")0x[0-9a-f]{6}/mi, (all, start) => `${start}0x${hex.slice(1)}`)], { type: 'text/plain' }));
-  get('with').textContent = changed ? ` with ${hex}` : '';
+  label.hidden = !isDefault && !script;    // without the script, the page can't put a colour in it
+  label.lastElementChild.textContent = hex;
+  label.classList.toggle('light', tooLight(hex));
 }
 
 // Changing the colour also shows the border, like the colour window in the app.
@@ -325,7 +323,7 @@ for (const type of ['keydown', 'keyup', 'pointerdown', 'pointermove']) {
 }
 
 // The version, the default colour and thickness, and the .ahk download all come from the script itself.
-let script = '', original = '#66BB6A';
+let script = '', original = '#45C992';
 hex = original;
 colour = fromHex(hex);
 show();
