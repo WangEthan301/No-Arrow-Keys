@@ -4,12 +4,10 @@ global CapsNav := false
 global CapsUsed := false
 
 global BorderColor := "0x66bb6a"
-global BorderThickness := 6
+global BorderThickness := 6    ; at 100% display scaling
 
-global BorderTop := 0
-global BorderBottom := 0
-global BorderLeft := 0
-global BorderRight := 0
+UpdateBorder()
+SetTimer UpdateBorder, 250
 
 ; ----------------------------
 ; CAPSLOCK LOGIC
@@ -28,7 +26,7 @@ global BorderRight := 0
 
     if !CapsUsed {
         SetCapsLockState !GetKeyState("CapsLock", "T")
-        ShowCapsBorder(GetKeyState("CapsLock", "T"))
+        UpdateBorder()
     }
 }
 
@@ -68,52 +66,66 @@ global BorderRight := 0
 ; BORDER SYSTEM
 ; ----------------------------
 
-MakeGui()
+; Shows, moves or hides the border to match Caps Lock and the main monitor. It runs
+; four times a second, so it also follows a new resolution or display scaling, and
+; Caps Lock being switched by another program.
+UpdateBorder()
 {
-    global BorderColor
+    static bars := [], drawn := ""
 
-    g := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20")
-    g.BackColor := BorderColor
-    return g
-}
+    ; Work in real pixels. Otherwise display scaling would stretch the border.
+    old := DllCall("SetThreadDpiAwarenessContext", "ptr", -4, "ptr")
 
-ShowCapsBorder(on)
-{
-    global BorderTop, BorderBottom, BorderLeft, BorderRight
-    global BorderThickness
-
-    if on
+    want := ""
+    if GetKeyState("CapsLock", "T")
     {
-        if !BorderTop
+        w := A_ScreenWidth
+        h := A_ScreenHeight
+        t := Max(1, Round(BorderThickness * MainMonitorScale()))
+        want := w " " h " " t " " BorderColor
+    }
+
+    if want != drawn
+    {
+        drawn := want
+        if !bars.Length
+            bars.Push(MakeGui(), MakeGui(), MakeGui(), MakeGui())
+
+        if want = ""
         {
-            BorderTop := MakeGui()
-            BorderTop.Show("x0 y0 w" A_ScreenWidth " h" BorderThickness " NA")
-
-            BorderBottom := MakeGui()
-            BorderBottom.Show("x0 y" (A_ScreenHeight - BorderThickness) " w" A_ScreenWidth " h" BorderThickness " NA")
-
-            BorderLeft := MakeGui()
-            BorderLeft.Show("x0 y0 w" BorderThickness " h" A_ScreenHeight " NA")
-
-            BorderRight := MakeGui()
-            BorderRight.Show("x" (A_ScreenWidth - BorderThickness) " y0 w" BorderThickness " h" A_ScreenHeight " NA")
+            for bar in bars
+                bar.Hide()
         }
         else
         {
-		BorderTop.Show("NA")
-		BorderBottom.Show("NA")
-		BorderLeft.Show("NA")
-		BorderRight.Show("NA")
+            ShowBar(bars[1], 0, 0, w, t)        ; top
+            ShowBar(bars[2], 0, h - t, w, t)    ; bottom
+            ShowBar(bars[3], 0, 0, t, h)        ; left
+            ShowBar(bars[4], w - t, 0, t, h)    ; right
         }
     }
-    else
-    {
-        if BorderTop
-        {
-            BorderTop.Hide()
-            BorderBottom.Hide()
-            BorderLeft.Hide()
-            BorderRight.Hide()
-        }
-    }
+
+    DllCall("SetThreadDpiAwarenessContext", "ptr", old, "ptr")
+}
+
+MakeGui()
+{
+    ; E0x20 lets clicks through, but only on a layered window. WinSetTransparent makes it one.
+    g := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20")
+    WinSetTransparent 255, g
+    return g
+}
+
+ShowBar(bar, x, y, w, h)
+{
+    bar.BackColor := BorderColor
+    bar.Show("NA x" x " y" y " w" w " h" h)
+}
+
+; 1.5 means the main monitor is set to 150%.
+MainMonitorScale()
+{
+    monitor := DllCall("MonitorFromPoint", "int64", 0, "uint", 1, "ptr")
+    DllCall("Shcore\GetDpiForMonitor", "ptr", monitor, "int", 0, "uint*", &dpi := 96, "uint*", &dpiY := 96)
+    return dpi / 96
 }
