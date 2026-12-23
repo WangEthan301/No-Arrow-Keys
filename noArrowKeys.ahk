@@ -13,6 +13,7 @@ global StartupSwitches := "HKCU\Software\Microsoft\Windows\CurrentVersion\Explor
 
 global CapsNav := false
 global CapsUsed := false
+global HeldLetter := ""    ; the letter being held down as an arrow
 global ColorWindow := 0    ; the "Border colour" window, while it's open
 
 CloseOtherCopies()
@@ -43,47 +44,85 @@ WatchForLockScreen()
     }
 }
 
-#HotIf CapsNav
+; The letter that's held down keeps repeating if Caps Lock comes up first. It counts as
+; an arrow until it comes up too, so it doesn't type anything.
+#HotIf CapsNav || SubStr(ThisHotkey, 2, 4) = HeldLetter
 
-*i::SendArrow("Up")
-*j::SendArrow("Left")
-*k::SendArrow("Down")
-*l::SendArrow("Right")
+; Key codes, because typing a plain i takes other keys on some keyboards, such as Turkish.
+*vk49::SendArrow("Up", ThisHotkey)       ; I
+*vk4A::SendArrow("Left", ThisHotkey)     ; J
+*vk4B::SendArrow("Down", ThisHotkey)     ; K
+*vk4C::SendArrow("Right", ThisHotkey)    ; L
+
+*vk49 Up::
+*vk4A Up::
+*vk4B Up::
+*vk4C Up::
+{
+    global HeldLetter
+    if SubStr(ThisHotkey, 2, 4) = HeldLetter
+        HeldLetter := ""
+}
 
 #HotIf
 
-SendArrow(key)
+SendArrow(arrow, hotkey)
 {
-    global CapsUsed := true
+    global CapsUsed, HeldLetter
+    if !CapsNav
+        return
+    CapsUsed := true
+    HeldLetter := SubStr(hotkey, 2, 4)
     ; Not SendInput. It stops the script from seeing keys for a moment, so letting go of
     ; Caps Lock could be missed and I, J, K and L would stay stuck as arrows.
     SetKeyDelay -1
-    SendEvent "{Blind}{" key "}"
+    SendEvent "{Blind}{" arrow "}"
 }
 
-; Scripts can't see keys being released on the lock screen or an administrator prompt.
-; Without this, letting go of Caps Lock there would also leave the letters stuck.
+; Scripts can't see keys being released on the lock screen, or in an administrator prompt or
+; program. Without this, letting go of Caps Lock there would also leave the letters stuck.
 WatchForLockScreen()
 {
     OnMessage 0x2B1, (*) => ForgetCapsLock()    ; Windows sends this when the PC locks or unlocks
     DllCall("wtsapi32\WTSRegisterSessionNotification", "ptr", A_ScriptHwnd, "uint", 0)
-    SetTimer CheckForPrompt, 250
+    SetTimer CheckForAdmin, 250
 }
 
-CheckForPrompt()
+; Waits until you leave, because a few ordinary programs look the same from here, such as
+; the KeePassXC password manager, and the arrows do work in those.
+CheckForAdmin()
 {
-    if !CapsNav
-        return
+    static inAdmin := false
+    wasInAdmin := inAdmin
+    inAdmin := CapsNav && (AdminPromptShowing() || AdminProgramInFront())
+    if wasInAdmin && !inAdmin && CapsNav
+        ForgetCapsLock()
+}
+
+; Windows doesn't let scripts open the screen that prompts are shown on.
+AdminPromptShowing()
+{
     if desktop := DllCall("OpenInputDesktop", "uint", 0, "int", false, "uint", 1, "ptr")
         DllCall("CloseDesktop", "ptr", desktop)
-    else    ; Windows doesn't let scripts open the screen that prompts are shown on
-        ForgetCapsLock()
+    return !desktop
+}
+
+; Windows doesn't let scripts look into programs running as administrator either.
+AdminProgramInFront()
+{
+    DllCall("GetWindowThreadProcessId", "ptr", DllCall("GetForegroundWindow", "ptr"), "uint*", &pid := 0)
+    if !pid
+        return false
+    if program := DllCall("OpenProcess", "uint", 0x400, "int", false, "uint", pid, "ptr")
+        DllCall("CloseHandle", "ptr", program)
+    return !program
 }
 
 ForgetCapsLock()
 {
     global CapsNav := false
     global CapsUsed := true    ; so letting go later doesn't switch Caps Lock
+    global HeldLetter := ""
 }
 
 ; ----------------------------
@@ -127,6 +166,13 @@ UpdateBorder()
             ShowBar(bars[3], 0, 0, t, h)        ; left
             ShowBar(bars[4], w - t, 0, t, h)    ; right
         }
+    }
+
+    ; The taskbar moves in front of the border when it's clicked, so keep moving it back.
+    if want != ""
+    {
+        for bar in bars
+            WinMoveTop bar
     }
 
     DllCall("SetThreadDpiAwarenessContext", "ptr", old, "ptr")
@@ -226,6 +272,7 @@ ShowColorWindow(*)
         color := ReadColor(code.Value)
         if color = ""
             return
+        problem := ""
         try
         {
             SplitPath SettingsFile, , &folder
@@ -233,9 +280,11 @@ ShowColorWindow(*)
             IniWrite color, SettingsFile, "Border", "Color"
         }
         catch as err
-            MsgBox "The colour couldn't be saved, so it will only last until noArrowKeys closes.`n`n" err.Message, "noArrowKeys", "Icon!"
+            problem := err.Message
         before := color
         CloseWindow()
+        if problem != ""
+            MsgBox "The colour couldn't be saved, so it will only last until noArrowKeys closes.`n`n" problem, "noArrowKeys", "Icon!"
     }
 
     CloseWindow(*)
@@ -284,11 +333,14 @@ MakeTrayMenu()
     OnMessage(0x404, TrayClick)    ; the tray icon was clicked
 }
 
-; Update the tick just before the menu opens, because Windows' settings can change it too.
+; Runs just before the menu opens.
 TrayClick(wParam, lParam, *)
 {
-    if lParam = 0x205    ; right button released
-        TickStartup()
+    Critical    ; otherwise Caps Lock's key repeat could undo ForgetCapsLock
+    if lParam != 0x205    ; right button released
+        return
+    ForgetCapsLock()    ; the script can't see it being let go while the menu is open
+    TickStartup()       ; Windows' settings can change this too
 }
 
 TickStartup()
@@ -344,10 +396,11 @@ StartupShortcuts()
     return found
 }
 
-; True for the .ahk and the .exe, and for copies such as "noArrowKeys (1).ahk".
+; True for the .ahk and the .exe, for copies such as "noArrowKeys (1).ahk", and for this
+; file even if it was renamed.
 IsNoArrowKeys(text)
 {
-    return text ~= "i)\\noArrowKeys[^\\]*\.(ahk|exe)\b"
+    return text ~= "i)\\noArrowKeys[^\\]*\.(ahk|exe)\b" || InStr(text, A_ScriptFullPath)
 }
 
 ; ----------------------------
@@ -369,6 +422,7 @@ CloseOtherCopies()
     Sleep -1
 
     DetectHiddenWindows true
+    stillOpen := false
     for id in WinGetList("ahk_class AutoHotkey")
     {
         try
@@ -378,9 +432,19 @@ CloseOtherCopies()
             pid := WinGetPID(id)
             WinClose id, , 2
             if WinExist(id)
+            {
                 ProcessClose pid
+                if ProcessWaitClose(pid, 1)    ; not closed after a second
+                    stillOpen := true
+            }
         }
     }
     DllCall("ReleaseMutex", "ptr", turn)
     DllCall("CloseHandle", "ptr", turn)
+
+    if stillOpen
+    {
+        MsgBox "Another copy of noArrowKeys is open and Windows won't let this one close it. It may be running as administrator.`n`nClose it from its tray icon, then try again.", "noArrowKeys", "Icon!"
+        ExitApp
+    }
 }

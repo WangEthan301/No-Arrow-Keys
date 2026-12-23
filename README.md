@@ -19,7 +19,7 @@ Arrow keys without moving your hands. Hold Caps Lock and use I, J, K and L.
 You need Windows 10 or 11 and [AutoHotkey v2](https://www.autohotkey.com/).
 
 1. Download `noArrowKeys.ahk` from the [latest release](../../releases/latest).
-2. Put it in a folder where it can stay, then double-click it.
+2. Put it in a folder where it can stay, keep its name, then double-click it.
 
 A green **H** icon appears near the clock. It may be behind the **^** arrow.
 
@@ -37,6 +37,7 @@ The border's thickness is set by `BorderThickness` at the top of the script.
 
 - It's for Windows only.
 - It doesn't work while a program running as administrator is in front, because Windows blocks it there.
+- It doesn't work with Japanese keyboards, where the Caps Lock key switches how you type instead.
 - Only one copy runs at a time. Starting another copy closes the first.
 - Your colour is saved in `%APPDATA%\noArrowKeys\settings.ini`. It isn't sent anywhere.
 
