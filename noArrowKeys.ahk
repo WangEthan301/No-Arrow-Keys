@@ -2,10 +2,12 @@
 
 global CapsNav := false
 global CapsUsed := false
+global WinHeld := false
 
 global BorderColor := "0x66bb6a"
 global BorderThickness := 6    ; at 100% display scaling
 
+A_MenuMaskKey := "vkE8"    ; a key that does nothing, used to keep the Start menu closed
 UpdateBorder()
 SetTimer UpdateBorder, 250
 
@@ -14,15 +16,19 @@ SetTimer UpdateBorder, 250
 ; ----------------------------
 
 *CapsLock:: {
-    global CapsNav, CapsUsed
+    global CapsNav, CapsUsed, WinHeld
+    if CapsNav    ; key repeat, so it's still the same press
+        return
     CapsNav := true
     CapsUsed := false
-    return
+
+    WinHeld := GetKeyState("LWin") || GetKeyState("RWin")
+    if WinHeld    ; hide it from Windows, for the reason given at *LWin below
+        Send "{Blind}{vkE8}{LWin Up}{RWin Up}"
 }
 
 *CapsLock Up:: {
-    global CapsNav, CapsUsed
-    CapsNav := false
+    global CapsNav := false
 
     if !CapsUsed {
         SetCapsLockState !GetKeyState("CapsLock", "T")
@@ -32,35 +38,33 @@ SetTimer UpdateBorder, 250
 
 #HotIf CapsNav
 
-*j::
+*i::SendArrow("Up")
+*j::SendArrow("Left")
+*k::SendArrow("Down")
+*l::SendArrow("Right")
+
+; Windows locks the PC on Win+L, and a script can't block that shortcut. To keep
+; Caps+Win+L from setting it off, the Win key is hidden from Windows while Caps Lock is
+; held, and SendArrow adds it to each arrow instead.
+*LWin::
+*RWin::
 {
-    global CapsUsed
-    CapsUsed := true
-    SendInput "{Blind}{Left}"
+    global WinHeld := true
 }
 
-*l::
+*LWin Up::
+*RWin Up::
 {
-    global CapsUsed
-    CapsUsed := true
-    SendInput "{Blind}{Right}"
-}
-
-*i::
-{
-    global CapsUsed
-    CapsUsed := true
-    SendInput "{Blind}{Up}"
-}
-
-*k::
-{
-    global CapsUsed
-    CapsUsed := true
-    SendInput "{Blind}{Down}"
+    global WinHeld := false
 }
 
 #HotIf
+
+SendArrow(key)
+{
+    global CapsUsed := true
+    SendInput "{Blind}" (WinHeld ? "#" : "") "{" key "}"
+}
 
 ; ----------------------------
 ; BORDER SYSTEM
