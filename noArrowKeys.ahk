@@ -2,7 +2,14 @@
 #SingleInstance Off    ; CloseOtherCopies does this job, for copies in any folder
 #DllLoad "wtsapi32"
 
-global AppVersion := "0.9.0"
+global AppVersion := "1.0.0"
+; The compiler gives the .exe the version from the line above.
+;@Ahk2Exe-Let U_version = %A_PriorLine~U)^(.+"){1}(.+)".*$~$2%
+;@Ahk2Exe-SetVersion %U_version%
+;@Ahk2Exe-SetName noArrowKeys
+;@Ahk2Exe-SetDescription noArrowKeys
+;@Ahk2Exe-SetCompanyName CheesyintheHead
+;@Ahk2Exe-SetCopyright Copyright (c) 2026 CheesyintheHead
 
 ; A colour saved from the tray menu is used instead of this one.
 global BorderColor := "0x66bb6a"
@@ -15,6 +22,9 @@ global CapsNav := false
 global CapsUsed := false
 global HeldLetter := ""    ; the letter being held down as an arrow
 global ColorWindow := 0    ; the "Border colour" window, while it's open
+
+if A_Args.Length
+    RunCommand(A_Args[1])
 
 CloseOtherCopies()
 LoadColor()
@@ -353,21 +363,23 @@ TickStartup()
 
 ToggleStartup(*)
 {
-    turnOn := !StartsWithWindows()
     try
-    {
-        ; Clear every shortcut first, so there can never be two.
-        for path in StartupShortcuts()
-            FileRecycle path
-        if turnOn
-        {
-            FileCreateShortcut A_ScriptFullPath, A_Startup "\noArrowKeys.lnk", A_ScriptDir
-            try RegDelete StartupSwitches, "noArrowKeys.lnk"    ; in case it was switched off in Windows' settings
-        }
-    }
+        SetStartup(!StartsWithWindows())
     catch as err
         MsgBox "Start with Windows couldn't be changed.`n`n" err.Message, "noArrowKeys", "Icon!"
     TickStartup()
+}
+
+SetStartup(turnOn)
+{
+    ; Clear every shortcut first, so there can never be two.
+    for path in StartupShortcuts()
+        FileRecycle path
+    if turnOn
+    {
+        FileCreateShortcut A_ScriptFullPath, A_Startup "\noArrowKeys.lnk", A_ScriptDir
+        try RegDelete StartupSwitches, "noArrowKeys.lnk"    ; in case it was switched off in Windows' settings
+    }
 }
 
 StartsWithWindows()
@@ -420,31 +432,84 @@ CloseOtherCopies()
         Sleep 20
     }
     Sleep -1
-
-    DetectHiddenWindows true
-    stillOpen := false
-    for id in WinGetList("ahk_class AutoHotkey")
-    {
-        try
-        {
-            if id = A_ScriptHwnd || !IsNoArrowKeys(WinGetTitle(id))
-                continue
-            pid := WinGetPID(id)
-            WinClose id, , 2
-            if WinExist(id)
-            {
-                ProcessClose pid
-                if ProcessWaitClose(pid, 1)    ; not closed after a second
-                    stillOpen := true
-            }
-        }
-    }
+    closed := CloseCopies(IsNoArrowKeys)
     DllCall("ReleaseMutex", "ptr", turn)
     DllCall("CloseHandle", "ptr", turn)
 
-    if stillOpen
+    if !closed
     {
         MsgBox "Another copy of noArrowKeys is open and Windows won't let this one close it. It may be running as administrator.`n`nClose it from its tray icon, then try again.", "noArrowKeys", "Icon!"
         ExitApp
     }
+}
+
+; Closes the other copies whose window title passes the test. The title starts with the
+; file's path. Returns false if one of them is still open.
+CloseCopies(test)
+{
+    DetectHiddenWindows true
+    allClosed := true
+    for id in WinGetList("ahk_class AutoHotkey")
+    {
+        try
+        {
+            if id = A_ScriptHwnd || !test(WinGetTitle(id))
+                continue
+            pid := WinGetPID(id)
+            WinClose id, , 2
+            if WinExist(id)
+                ProcessClose pid
+            if ProcessWaitClose(pid, 1)    ; still there after a second
+                allClosed := false
+        }
+    }
+    return allClosed
+}
+
+; ----------------------------
+; COMMANDS FOR THE INSTALLER
+; ----------------------------
+
+; The installer and uninstaller run the app with one of these instead of having their own
+; code for it, so they always agree with the tray menu. The app does that one job and
+; closes again. Its exit code is the answer.
+RunCommand(command)
+{
+    thisFile := title => InStr(title, A_ScriptFullPath) = 1
+    answer := 0
+    try
+    {
+        switch command
+        {
+            case "/starts-with-windows":    ; 1 = yes, 0 = no
+                answer := StartsWithWindows()
+            case "/startup-on":
+                SetStartup(true)
+            case "/startup-off":
+                SetStartup(false)
+            case "/close":    ; 1 = it's still open
+                answer := !CloseCopies(thisFile)
+            case "/uninstall":
+                CloseCopies(thisFile)
+                RemoveOwnShortcuts()
+            default:
+                return    ; not a command, so open as usual
+        }
+    }
+    catch
+        answer := 2    ; it didn't work
+    ExitApp answer
+}
+
+; Another copy, such as the .ahk, keeps its shortcut when this one is uninstalled.
+RemoveOwnShortcuts()
+{
+    for path in StartupShortcuts()
+    {
+        FileGetShortcut path, &target
+        if target = A_ScriptFullPath
+            FileDelete path
+    }
+    if !FileExist(A_Startup "\noArrowKeys.lnk")
+        try RegDelete StartupSwitches, "noArrowKeys.lnk"
 }
